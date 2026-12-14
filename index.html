@@ -81,6 +81,11 @@ kbd{display:inline-block;min-width:2.2em;text-align:center;padding:1px 7px;borde
 .dl{background:var(--slate);color:#eef1f2}
 .dl .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:center}
 .dl p{color:#b8c3c9}
+.dl h3{margin:22px 0 6px;color:#eef1f2}
+.dl ol{color:#b8c3c9;padding-left:22px;margin:0}
+.dl li{margin:4px 0}
+.dl a{color:#fff;text-underline-offset:3px}
+.dl code{font:14px ui-monospace,Menlo,monospace;background:#26323a;color:#eef1f2;padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
 .note{font:15px "Hanken Grotesk",system-ui,sans-serif;color:#d9e0e3;border:1px solid #3a4a52;border-radius:6px;padding:14px 18px;max-width:30ch}
 [hidden]{display:none!important}
 /* settings */
@@ -169,13 +174,37 @@ dialog::backdrop{background:rgba(8,12,14,.6)}
 .cmain{display:flex;flex-direction:column;min-width:0;min-height:0}
 .ctop{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 .ctt{display:flex;flex-direction:column;flex:1;min-width:0}
-.ctt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctt span,.ctt strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .back{display:none}
 .msgs{flex:1;overflow:auto;list-style:none;margin:0;padding:16px;display:flex;flex-direction:column;gap:6px}
 .msgs li{max-width:75%;align-self:flex-start;background:var(--snow);border-radius:12px 12px 12px 4px;padding:7px 12px;overflow-wrap:anywhere}
 .msgs li.mine{align-self:flex-end;background:var(--or);color:#fff;border-radius:12px 12px 4px 12px}
 .msgs .who{display:block;font-size:12px;font-weight:700;color:var(--soft)}
+.msgs button.who{padding:0;border:0;background:none;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:10px 6px;text-align:center}
+.stats dt{font-size:13px;color:var(--soft)}
+.stats dd{margin:2px 0 0;font:700 21px "Hanken Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .msgs .tm{display:block;font-size:11px;opacity:.7;text-align:right}
+.msgs .rep{display:inline-block;margin-top:2px;padding:2px 0;min-height:24px;border:0;background:none;color:var(--soft);font:12px "Hanken Grotesk",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.msgs .rep:hover{color:#d1452f}
+.ctop .b2{min-height:36px;padding:0 10px}
+.blk{list-style:none;margin:0;padding:0}.blk li{display:flex;align-items:center;gap:8px;padding:4px 0}.blk li span{flex:1;font-weight:600}
+.blk .b2{min-height:32px;padding:0 10px}
+.reasons{border:0;padding:0;margin:0 0 10px}.reasons label{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:15px}
+.quote{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--line);color:var(--soft);font-size:14px;overflow-wrap:anywhere;max-height:90px;overflow:auto}
+.modl,.warnl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.modl li,.warnl li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+.modl .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.modl .top strong{flex:1}
+.modl .ai{color:var(--soft);margin:4px 0}
+.modl .res{font-weight:700}.modl .res.bad{color:#d1452f}.modl .res.ok{color:#2e8b57}
+.modl .q{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line)}
+.modl img{width:56px;height:56px;border-radius:50%;object-fit:cover}
+.modl .b2{min-height:32px;padding:0 10px}
+.hh{font-size:15px;margin:18px 0 4px}
+#modFilter{flex:1;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--keyEdge);border-radius:6px;background:var(--field);color:var(--ink);font:15px "Hanken Grotesk",system-ui,sans-serif}
+.modl .fr{color:#d1452f;font-weight:700}
+.warnl .q{display:block;color:var(--soft);margin-top:2px}
 .send{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
 .send input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--keyEdge);border-radius:6px;background:var(--field);color:var(--ink);font:16px "Hanken Grotesk",system-ui,sans-serif}
 @media(max-width:700px){
@@ -184,6 +213,8 @@ dialog::backdrop{background:rgba(8,12,14,.6)}
   .cwrap.inchat .cside{display:none}
   .cwrap:not(.inchat) .cmain{display:none}
   .back{display:inline-block}
+  .ctop{flex-wrap:wrap}
+  .ctt{flex:1 1 150px}
 }
 footer{background:var(--bar);color:#a9b5bb;font:14px "Hanken Grotesk",system-ui,sans-serif}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
@@ -227,12 +258,65 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
         <div class="row"><button class="b2 main" type="submit">Make team</button></div></form>
         <p class="msg" id="teamMsg" role="status"></p>
       </details>
+      <details class="sect"><summary>Blocked players</summary>
+        <p class="hint">Blocked players can't add you, can't write to you, and you don't see their messages in teams.</p>
+        <form id="blockForm" class="addf"><label class="f">Block by username<span class="row1"><input id="blockName" maxlength="16" spellcheck="false" autocapitalize="off" autocomplete="off" required><button class="b2 bad" type="submit">Block</button></span></label></form>
+        <p class="msg" id="blockMsg" role="status"></p>
+        <ul class="blk" id="blockedList"></ul>
+      </details>
     </aside>
     <section class="cmain" id="cmain">
-      <div class="ctop"><button class="b2 back" type="button" id="chatBack" aria-label="Back to chats">&larr;</button><span class="av" id="chatAv"></span><div class="ctt"><strong id="chatName">Pick a chat</strong><span id="chatWho" class="hint0"></span></div><button class="b2" type="button" id="leaveTeam" hidden>Leave team</button></div>
+      <div class="ctop"><button class="b2 back" type="button" id="chatBack" aria-label="Back to chats">&larr;</button><span class="av" id="chatAv"></span><div class="ctt"><strong id="chatName">Pick a chat</strong><span id="chatWho" class="hint0"></span></div><button class="b2" type="button" id="profilePlayer" hidden>Profile</button><button class="b2" type="button" id="reportPlayer" hidden>Report</button><button class="b2 bad" type="button" id="blockPlayer" hidden>Block</button><button class="b2" type="button" id="leaveTeam" hidden>Leave team</button></div>
       <ol class="msgs" id="msgs" aria-live="polite"></ol>
       <form class="send" id="sendForm" hidden><input id="sendText" maxlength="500" autocomplete="off" placeholder="Write a message" aria-label="Message"><button class="b2 main" type="submit">Send</button></form>
     </section>
+  </div>
+</dialog>
+
+<dialog id="warnDlg" aria-labelledby="warnTitle">
+  <div class="dhead"><h2 id="warnTitle">Warning</h2></div>
+  <div class="dbody">
+    <p id="warnText"></p>
+    <ul class="warnl" id="warnList"></ul>
+    <p class="hint">Be kind in chat. Players get 3 warnings. Breaking the rules a 4th time bans the account forever, in the game too.</p>
+    <div class="row"><button class="b2 main" type="button" id="warnOk">I understand</button></div>
+  </div>
+</dialog>
+
+<dialog id="reportDlg" aria-labelledby="repTitle">
+  <div class="dhead"><h2 id="repTitle">Report</h2><button class="x" type="button" id="closeReport" aria-label="Close">&times;</button></div>
+  <form class="dbody" id="reportForm">
+    <p class="hint" id="repWhat"></p>
+    <blockquote class="quote" id="repQuote" hidden></blockquote>
+    <fieldset class="reasons"><legend class="hint0">What is wrong?</legend>
+      <label><input type="radio" name="reason" value="bad words" required> Bad words</label>
+      <label><input type="radio" name="reason" value="bullying"> Bullying or being mean</label>
+      <label><input type="radio" name="reason" value="spam"> Spam</label>
+      <label id="repPicRow"><input type="radio" name="reason" value="bad picture"> Bad profile picture or name</label>
+      <label><input type="radio" name="reason" value="other"> Something else</label>
+    </fieldset>
+    <div class="reasons"><label><input type="checkbox" id="repBlock" checked> Also block this player</label></div>
+    <p class="hint">Only the game's owner sees reports. The player is not told who reported them.</p>
+    <div class="row"><button class="b2 bad" type="submit">Send report</button><button class="b2" type="button" id="cancelReport">Cancel</button></div>
+    <p class="msg" id="repMsg" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="profileDlg" aria-labelledby="profTitle">
+  <div class="dhead"><h2 id="profTitle">Profile</h2><button class="x" type="button" id="closeProfile" aria-label="Close">&times;</button></div>
+  <div class="dbody">
+    <div class="me"><span class="av big" id="profAv"></span><div><strong id="profName"></strong><br><span class="hint0" id="profSub"></span></div></div>
+    <dl class="stats">
+      <div><dt>Kills</dt><dd id="pKills">-</dd></div>
+      <div><dt>Deaths</dt><dd id="pDeaths">-</dd></div>
+      <div><dt>K/D</dt><dd id="pKd">-</dd></div>
+      <div><dt>Play time</dt><dd id="pTime">-</dd></div>
+      <div><dt>Friends</dt><dd id="pFriends">-</dd></div>
+    </dl>
+    <p class="hint">Kills, deaths and play time are counted in the game while you are signed in.</p>
+    <h3>Achievements</h3>
+    <p class="hint">Coming in a later update.</p>
+    <p class="msg" id="profMsg" role="status"></p>
   </div>
 </dialog>
 
@@ -260,6 +344,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
     </div>
     <div id="signedIn" hidden>
       <div class="me"><span class="av big" id="meAv"></span><div><strong id="acctName"></strong><br><span class="hint0">Lua 3D Engine account</span></div></div>
+      <div class="row"><button class="b2" type="button" id="meProfile">My profile</button></div>
       <p class="msg" id="acctMsg" role="status"></p>
 
       <details class="sect"><summary>Profile picture</summary>
@@ -312,6 +397,18 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
         <p class="msg" id="delMsg" role="status"></p>
       </details>
 
+      <details class="sect" id="modSect" hidden><summary>Reports (owner)</summary>
+        <p class="hint">An AI on this computer reads each report. Any result over 40% gives a warning; 40% or less is a false report. The 4th warning bans the account forever. Reports with no message to read wait for you to decide.</p>
+        <div class="reasons"><label><input type="checkbox" id="modAuto" checked> Check new reports by itself while this page is open</label></div>
+        <div class="row"><button class="b2 main" type="button" id="modRun">Check reports now</button></div>
+        <p class="msg" id="modMsg" role="status"></p>
+        <ul class="modl" id="modList"></ul>
+        <h4 class="hh">History - check every decision</h4>
+        <p class="hint">A false report changes nothing for the player who sent it. It is only marked here so you can read it. If the AI was wrong, change the decision.</p>
+        <div class="row1"><select id="modFilter" aria-label="Which decisions"><option value="all">All decisions</option><option value="warnings">Warnings only</option><option value="false">False reports only</option></select><button class="b2" type="button" id="modHist">Show</button></div>
+        <p class="msg" id="modHistMsg" role="status"></p>
+        <ul class="modl" id="modHistList"></ul>
+      </details>
       <div class="row" style="margin-top:16px"><button class="b2" type="button" id="signOutBtn">Sign out</button></div>
     </div>
     <p class="msg" id="acctMsgOut" role="status"></p>
@@ -407,7 +504,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 </svg></div>
     <div>
       <h1>Lua 3D Engine</h1>
-      <p>A first-person game I am building from scratch in Lua. Four maps, eleven weapons, a buggy, a biplane and a sandbox for building your own machines.</p>
+      <p>A first-person game I am building from scratch in Lua. Four maps, thirteen weapons, a buggy, a biplane and a sandbox for building your own machines.</p>
     </div>
   </div>
   <figure class="hero">
@@ -429,7 +526,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 
 <section class="band alt" id="weapons"><div class="wrap side">
   <div class="txt">
-    <h2>Eleven weapons in seven slots</h2>
+    <h2>Thirteen weapons in seven slots</h2>
     <p>Press a number to open that slot, and press it again to go down the list. Click or press Enter to take a weapon out; right click closes the picker.</p>
     <p>The slot you are holding turns into a wide orange box with a picture of your weapon. The one you used before it turns grey, so you can swap back quickly.</p>
     <table>
@@ -437,7 +534,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
       <tbody>
         <tr><td>1</td><td>Crowbar, fork and knife, spike shield</td></tr>
         <tr><td>2</td><td>Pistol, paint gun</td></tr>
-        <tr><td>3</td><td>Crossbow</td></tr>
+        <tr><td>3</td><td>Crossbow, revolver, shotgun</td></tr>
         <tr><td>4</td><td>Portal gun</td></tr>
         <tr><td>5</td><td>Flamethrower</td></tr>
         <tr><td>6</td><td>Rocket launcher</td></tr>
@@ -472,6 +569,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
     <h2>Play with friends</h2>
     <p>Choose Multiplayer on the start screen to host a game or join one from the server list. Everyone shares the host's world, including the buggy, the plane and every prop, and there is a text chat.</p>
     <p>If the host leaves, another player takes over and the game keeps going. Single player works offline.</p>
+    <p>The host can turn on <strong>deathmatch</strong> in the lobby: kills, a scoreboard and a kill feed, first to the kill goal wins. Cheats and the console are off while it runs.</p>
     <h3 style="margin-top:28px">Main keys</h3>
     <table>
       <tbody>
@@ -487,12 +585,31 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
   <figure><img class="shot" src="title.jpg" alt="The start screen with Singleplayer and Multiplayer buttons and game options" width="1280" height="720" loading="lazy"><figcaption>The start screen, with options for portals, parachute, fuel and more.</figcaption></figure>
 </div></section>
 
+<section class="band alt" id="twomice"><div class="wrap">
+  <h2>Two mice</h2>
+  <p>Plug in a second mouse and the game reads each one on its own (Mac).</p>
+  <div class="pair">
+    <div><h3>Desk VR</h3><p class="list">Each mouse is one hand. Move it to move the hand, scroll to reach forward. Grab guns off the table, flick the revolver open and load it round by round, spin the cylinder, pump the shotgun with your other hand, swing the crowbar, and load the rocket launcher by hand.</p></div>
+    <div><h3>Two players</h3><p class="list">Each player gets their own paper cursor. Share one body (one arm each, or one plays while the other works the spawn menu), or play two characters: a second window opens on your other screen, or the screen splits in half.</p></div>
+  </div>
+</div></section>
+
 <section class="band dl" id="download"><div class="wrap">
   <div>
     <h2>Download</h2>
     <p>Lua 3D Engine runs on Mac and Windows and is free.</p>
+    <h3>Mac</h3>
+    <ol>
+      <li>Install <a href="https://brew.sh">Homebrew</a>, then in Terminal: <code>brew install luajit sdl2 sdl2_image sdl2_mixer</code></li>
+      <li>Unzip the game, right-click <code>run_game.command</code> and choose Open (the first time only, because the Mac blocks a double-click on downloaded files).</li>
+    </ol>
+    <h3>Windows</h3>
+    <ol>
+      <li>Install <a href="https://www.msys2.org">MSYS2</a>, then in its MINGW64 window: <code>pacman -S mingw-w64-x86_64-luajit mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_image mingw-w64-x86_64-SDL2_mixer</code></li>
+      <li>Unzip the game, right-click <code>run_windows.ps1</code> and choose Run with PowerShell.</li>
+    </ol>
   </div>
-  <p class="note">There is no public download yet. This page will link to it once it is ready.</p>
+  <p class="note"><a href="https://github.com/hello-man13/luaenginemod-game/archive/refs/heads/main.zip">Download the game</a> (ZIP, about 40 MB)<br><br>Or see the code on <a href="https://github.com/hello-man13/luaenginemod-game">GitHub</a>.</p>
 </div></section>
 
 <footer class="band"><div class="wrap">

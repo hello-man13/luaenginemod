@@ -1,7 +1,7 @@
 // Lua 3D Engine website: account, profile, friends and chat.
 // Uses the game's own Supabase accounts (same rules as weapon/server_list.lua:
 // the username becomes a made-up email). Tables and functions are in
-// supabase_profiles_chat.sql.
+// supabase_profiles_chat.sql, supabase_report_block.sql and supabase_strikes.sql.
 {
   const API="https://zwnoiwntwwkwdsjxvlbk.supabase.co", KEY="sb_publishable_jOPXAq0J9eljHlmPRAdrnA_p7CIyvSx", DOMAIN="players.lua3d.example";
   const $=id=>document.getElementById(id);
@@ -75,7 +75,7 @@
     // removed accounts are signed out, as in the game
     const st=await rpc("my_account_status");
     if(st.ok&&typeof st.data==="string"&&st.data){signOut();say("acctMsgOut","This account was removed: "+st.data,true);return false}
-    showMe();loadProfile();checkNew();
+    showMe();loadProfile();checkNew();checkWarnings();checkMod();
     return true;
   };
   const refresh=async()=>{
@@ -87,7 +87,7 @@
     if(r.data)signOut();
     return false;
   };
-  const signOut=()=>{token=null;me={name:"",avatar:null,frame:"none"};store.set("lem.refresh",null);clearTimeout(useLogin.t);openChatId=null;showMe()};
+  const signOut=()=>{token=null;isMod=false;$("modSect").hidden=true;$("modList").replaceChildren();$("modHistList").replaceChildren();me={name:"",avatar:null,frame:"none"};store.set("lem.refresh",null);clearTimeout(useLogin.t);openChatId=null;showMe()};
 
   const busy=b=>{$("signInBtn").disabled=b;$("signUpBtn").disabled=b};
   const submit=async kind=>{
@@ -331,8 +331,9 @@
         const n=document.createElement("span");n.className="n";n.textContent=f.username+" wants to be friends";
         const yes=document.createElement("button");yes.className="b2 main";yes.type="button";yes.textContent="Accept";
         const no=document.createElement("button");no.className="b2";no.type="button";no.textContent="No";
-        yes.onclick=()=>answer(f.id,true);no.onclick=()=>answer(f.id,false);
-        d.append(newAv(f.username,f.avatar,f.frame),n,yes,no);req.append(d);
+        const bl=document.createElement("button");bl.className="b2 bad";bl.type="button";bl.textContent="Block";
+        yes.onclick=()=>answer(f.id,true);no.onclick=()=>answer(f.id,false);bl.onclick=()=>block(f.username);
+        d.append(newAv(f.username,f.avatar,f.frame),n,yes,no,bl);req.append(d);
       }else if(f.status==="sent"){
         list.append(li(f.username,f.avatar,f.frame,"Waiting for them to accept",()=>{}));
       }else{
@@ -353,7 +354,89 @@
     if(!chats.length)list.append(empty("No chats yet. Pick a friend to start one."));
     $("chatDot").hidden=!chats.some(isNew);
   };
-  const loadFriends=async()=>{const r=await rpc("list_friends");if(r.ok&&Array.isArray(r.data)){friends=r.data;drawFriends()}else if(!r.ok)say("friendMsg",why(r),true)};
+  const loadFriends=async()=>{const r=await rpc("list_friends");if(r.ok&&Array.isArray(r.data)){friends=r.data;drawFriends()}else if(!r.ok)say("friendMsg",why(r),true);loadBlocked()};
+
+  // ---------- block and report ----------
+  const nice=t=>String(t||"").charAt(0).toUpperCase()+String(t||"").slice(1)+".";
+  const loadBlocked=async()=>{
+    const r=await rpc("list_blocked");if(!r.ok||!Array.isArray(r.data))return;
+    const ul=$("blockedList");ul.replaceChildren();
+    for(const b of r.data){
+      const l=document.createElement("li"), n=document.createElement("span"), u=document.createElement("button");
+      n.textContent=b.username;u.className="b2";u.type="button";u.textContent="Unblock";
+      u.onclick=async()=>{await rpc("unblock_player",{p_username:b.username});say("blockMsg",b.username+" is unblocked.");loadBlocked()};
+      l.append(n,u);ul.append(l);
+    }
+    if(!r.data.length)ul.append(empty("Nobody is blocked."));
+  };
+  const block=async(name,quiet)=>{
+    if(!quiet&&!confirm("Block "+name+"? They stop being your friend and can't write to you."))return false;
+    const r=await rpc("block_player",{p_username:name});
+    if(!r.ok){say("friendMsg",why(r),true);return false}
+    if(r.data){say("friendMsg",nice(r.data),true);return false}
+    say("friendMsg",name+" is blocked.");
+    if(openChatId){const c=chats.find(x=>x.id===openChatId);if(c&&c.kind==="private"&&c.name===name)closeConversation();else{lastMsgId=0;$("msgs").replaceChildren();loadMessages()}}
+    await Promise.all([loadFriends(),loadChats()]);return true;
+  };
+  $("blockForm").addEventListener("submit",async e=>{
+    e.preventDefault();const n=$("blockName").value.replace(/\s/g,"");
+    if(!valid(n)){say("blockMsg","Username: 3 to 16 letters, numbers or _.",true);return}
+    if(n.toUpperCase()===me.name.toUpperCase()){say("blockMsg","That is you.",true);return}
+    const r=await rpc("block_player",{p_username:n});
+    if(!r.ok)say("blockMsg",why(r),true);else if(r.data)say("blockMsg",nice(r.data),true);
+    else{say("blockMsg",n.toUpperCase()+" is blocked.");$("blockName").value="";loadFriends();loadChats()}
+  });
+  const repDlg=$("reportDlg");let repTarget=null;
+  const openReport=t=>{
+    repTarget=t;$("reportForm").reset();$("repBlock").checked=true;say("repMsg","");
+    $("repWhat").textContent=t.message?"Report this message from "+t.name+":":"Report the player "+t.name+".";
+    $("repQuote").hidden=!t.message;$("repQuote").textContent=t.message?t.body:"";
+    $("repPicRow").hidden=!!t.message;
+    repDlg.showModal();
+  };
+  $("reportForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!repTarget)return;
+    const reason=($("reportForm").querySelector("input[name=reason]:checked")||{}).value;
+    if(!reason){say("repMsg","Pick what is wrong.",true);return}
+    const r=repTarget.message?await rpc("report_message",{p_message:repTarget.message,p_reason:reason})
+      :await rpc("report_player",{p_username:repTarget.name,p_reason:reason});
+    if(!r.ok){say("repMsg",why(r),true);return}
+    if(r.data){say("repMsg",nice(r.data),true);return}
+    const t=repTarget, alsoBlock=$("repBlock").checked;repDlg.close();
+    if(alsoBlock&&await block(t.name,true))say("friendMsg","Thanks. The report was sent and "+t.name+" is blocked.");
+    else say("friendMsg","Thanks. The report was sent to the game's owner.");
+  });
+  $("cancelReport").addEventListener("click",()=>repDlg.close());
+  $("closeReport").addEventListener("click",()=>repDlg.close());
+  repDlg.addEventListener("click",e=>{if(e.target===repDlg)repDlg.close()});
+  $("reportPlayer").addEventListener("click",()=>{const c=chats.find(x=>x.id===openChatId);if(c)openReport({name:c.name})});
+  $("blockPlayer").addEventListener("click",()=>{const c=chats.find(x=>x.id===openChatId);if(c)block(c.name)});
+  $("profilePlayer").addEventListener("click",()=>{const c=chats.find(x=>x.id===openChatId);if(c)openProfile(c.name)});
+
+  // ---------- profile card ----------
+  const profDlg=$("profileDlg");
+  const playTime=m=>m<60?m+" min":Math.floor(m/60)+" h "+(m%60)+" min";
+  const openProfile=async name=>{
+    if(!name)return;
+    $("profName").textContent=String(name).toUpperCase();$("profSub").textContent="Loading...";
+    avatar($("profAv"),name,null,"none");say("profMsg","");
+    for(const k of ["pKills","pDeaths","pKd","pTime","pFriends"])$(k).textContent="-";
+    if(!profDlg.open)profDlg.showModal();
+    const r=await rpc("player_profile",{p_username:name});
+    $("profSub").textContent="";
+    if(!r.ok){say("profMsg",why(r),true);return}
+    const p=Array.isArray(r.data)&&r.data[0];
+    if(!p){say("profMsg","This player can't be shown.",true);return}
+    $("profName").textContent=p.username;avatar($("profAv"),p.username,p.avatar,p.frame);
+    const joined=new Date(p.joined+"T00:00").toLocaleDateString([],{year:"numeric",month:"short",day:"numeric"});
+    $("profSub").textContent=(p.is_me?"You - ":p.is_friend?"Friend - ":"")+"Joined "+joined;
+    $("pKills").textContent=p.kills;$("pDeaths").textContent=p.deaths;
+    $("pKd").textContent=p.deaths?(p.kills/p.deaths).toFixed(2):String(p.kills);
+    $("pTime").textContent=playTime(p.play_minutes);$("pFriends").textContent=p.friends;
+  };
+  $("closeProfile").addEventListener("click",()=>profDlg.close());
+  profDlg.addEventListener("click",e=>{if(e.target===profDlg)profDlg.close()});
+  $("meProfile").addEventListener("click",()=>openProfile(me.name));
   const loadChats=async()=>{const r=await rpc("list_chats");if(r.ok&&Array.isArray(r.data)){chats=r.data;drawChats()}};
   const checkNew=async()=>{if(token)await loadChats()};
   setInterval(()=>{if(token&&!$("chat").open)checkNew()},20000);
@@ -390,6 +473,7 @@
     $("chatWho").textContent=c.kind==="team"?c.members:"Private chat";
     avatar($("chatAv"),c.name,c.avatar,c.kind==="team"?"orange":c.frame);
     $("leaveTeam").hidden=c.kind!=="team";
+    $("profilePlayer").hidden=$("reportPlayer").hidden=$("blockPlayer").hidden=c.kind==="team";
     $("sendForm").hidden=false;$("cmain").parentElement.classList.add("inchat");
     drawChats();loadMessages();$("sendText").focus();
   };
@@ -403,9 +487,14 @@
     for(const m of r.data){
       if(m.id<=lastMsgId)continue;
       const l=document.createElement("li");if(m.mine)l.className="mine";
-      if(team&&!m.mine){const w=document.createElement("span");w.className="who";w.textContent=m.sender||"Deleted player";l.append(w)}
+      if(team&&!m.mine){let w;
+        if(m.sender){w=document.createElement("button");w.type="button";w.setAttribute("aria-label","Profile of "+m.sender);w.onclick=()=>openProfile(m.sender)}
+        else w=document.createElement("span");
+        w.className="who";w.textContent=m.sender||"Deleted player";l.append(w)}
       l.append(document.createTextNode(m.body));
       const tm=document.createElement("span");tm.className="tm";tm.textContent=fmt(m.sent_at);l.append(tm);
+      if(!m.mine&&m.sender){const rb=document.createElement("button");rb.type="button";rb.className="rep";rb.textContent="Report";
+        rb.setAttribute("aria-label","Report this message from "+m.sender);rb.onclick=()=>openReport({name:m.sender,message:m.id,body:m.body});l.append(rb)}
       box.append(l);lastMsgId=m.id;
     }
     markSeen(id,lastMsgId);
@@ -416,7 +505,8 @@
     const t=$("sendText").value.trim();if(!t||!openChatId)return;
     $("sendText").value="";
     const r=await rpc("send_message",{p_chat:openChatId,p_body:t});
-    if(r.ok&&r.data)await loadMessages();
+    if(r.ok&&r.data===-1){$("sendText").value=t;say("friendMsg","You can't write in this chat because one of you blocked the other.",true)}
+    else if(r.ok&&r.data)await loadMessages();
     else{$("sendText").value=t;say("friendMsg",r.ok?"Message not sent.":why(r),true)}
   });
   $("leaveTeam").addEventListener("click",async()=>{
@@ -426,7 +516,7 @@
   });
   const closeConversation=()=>{
     openChatId=null;$("msgs").replaceChildren();$("chatName").textContent="Pick a chat";$("chatWho").textContent="";
-    $("chatAv").replaceChildren();$("leaveTeam").hidden=true;$("sendForm").hidden=true;
+    $("chatAv").replaceChildren();$("leaveTeam").hidden=true;$("profilePlayer").hidden=$("reportPlayer").hidden=$("blockPlayer").hidden=true;$("sendForm").hidden=true;
     $("cmain").parentElement.classList.remove("inchat");drawChats();
   };
   $("chatBack").addEventListener("click",closeConversation);
@@ -441,6 +531,190 @@
   $("closeChat").addEventListener("click",()=>chatDlg.close());
   chatDlg.addEventListener("click",e=>{if(e.target===chatDlg)chatDlg.close()});
   chatDlg.addEventListener("close",()=>{clearInterval(pollT);checkNew()});
+
+  // ---------- warnings (for every player) ----------
+  const REASONS={"bad words":"Bad words","bullying":"Bullying","spam":"Spam","bad picture":"Bad picture or name","other":"Something else"};
+  const warnDlg=$("warnDlg");
+  const checkWarnings=async()=>{
+    const r=await rpc("my_warnings");
+    if(!r.ok||!Array.isArray(r.data))return;
+    const fresh=r.data.filter(w=>!w.seen);if(!fresh.length)return;
+    const last=r.data[r.data.length-1].num;
+    $("warnText").textContent=last>=3
+      ?"You have "+last+" warnings. This was your last chance: if you break the rules again, your account is banned forever."
+      :"You got warning "+last+" of 3 for breaking the rules in chat.";
+    const ul=$("warnList");ul.replaceChildren();
+    for(const w of fresh){
+      const l=document.createElement("li");l.textContent="Warning "+w.num+": "+(REASONS[w.reason]||w.reason);
+      if(w.message_body){const q=document.createElement("span");q.className="q";q.textContent="“"+w.message_body+"”";l.append(q)}
+      ul.append(l);
+    }
+    if(!warnDlg.open)warnDlg.showModal();
+  };
+  $("warnOk").addEventListener("click",async()=>{warnDlg.close();await rpc("mark_warnings_seen")});
+  warnDlg.addEventListener("cancel",e=>e.preventDefault()); // must press "I understand"
+
+  // ---------- reports (owner only): the AI on this computer decides ----------
+  let textAI=null, isMod=false, modBusy=false;
+  const TEXT_AI=[["1","1"],["1.2.2","1.3.3"]]; // [toxicity, sentence encoder]: newest 1.x, else the tested one
+  const getTextAI=async()=>{
+    if(textAI)return textAI;
+    let last;
+    for(const [tv,uv] of TEXT_AI){
+      try{
+        if(!window.tf)await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4/dist/tf.min.js");
+        if(!window.use)await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/universal-sentence-encoder@"+uv+"/dist/universal-sentence-encoder.min.js");
+        if(!window.toxicity)await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/toxicity@"+tv+"/dist/toxicity.min.js");
+        const m=await window.toxicity.load(0.5);
+        await m.classify(["hello"]);
+        return textAI=m;
+      }catch(e){last=e}
+    }
+    throw last;
+  };
+  // Never OK, whatever the AI says.
+  const ALWAYS_BAD=/\b(kys|kill\s*(your|ur|you)\s*self|go\s+die)\b/i;
+  // Owner's rule: any AI result over 40% gives a warning; 40% or less never does.
+  const LIMIT=0.4;
+  const judgeText=async text=>{
+    if(ALWAYS_BAD.test(text))return {v:"breaks",note:"telling someone to hurt themselves"};
+    const m=await getTextAI(), p={};
+    for(const r of await m.classify([text]))p[r.label]=r.results[0].probabilities[1];
+    const all=Object.entries(p).sort((a,b)=>b[1]-a[1]), pct=e=>e[0].replace("_"," ")+" "+Math.round(e[1]*100)+"%";
+    const over=all.filter(e=>e[1]>LIMIT);
+    if(over.length)return {v:"breaks",note:over.map(pct).join(", ")};
+    return {v:"ok",note:"nothing over 40% (highest: "+(all[0]?pct(all[0]):"0%")+")"};
+  };
+  const judgePicture=async src=>{
+    const i=new Image();i.src=src;await i.decode();
+    const c=document.createElement("canvas");c.width=c.height=224;c.getContext("2d").drawImage(i,0,0,224,224);
+    const s={};for(const x of await (await getAI()).classify(c))s[x.className]=x.probability;
+    const adult=(s.Porn||0)+(s.Hentai||0), sexy=s.Sexy||0;
+    const note="picture: adult "+Math.round(adult*100)+"%, sexy "+Math.round(sexy*100)+"%";
+    return {v:adult>LIMIT||sexy>LIMIT?"breaks":"ok",note};
+  };
+  const worst=(a,b)=>{const o={breaks:2,unsure:1,ok:0};return o[b.v]>o[a.v]?b:a};
+  const judge=async r=>{
+    if(r.reason==="spam"&&r.is_message){
+      const s={v:r.burst>=6||r.repeats>=4?"breaks":r.burst>=4||r.repeats>=3?"unsure":"ok",note:r.burst+" messages in a minute, same text "+r.repeats+" times"};
+      return r.message_body?worst(s,await judgeText(r.message_body)):s;
+    }
+    if(r.is_message)return judgeText(r.message_body||"");
+    if(r.reason==="bad picture"){
+      const n=await judgeText(r.reported);n.note="name: "+n.note;
+      if(!r.avatar)return {v:n.v,note:n.note+"; no picture was saved"};
+      const pic=await judgePicture(r.avatar), w=worst(n,pic);
+      return {v:w.v,note:n.note+"; "+pic.note};
+    }
+    return {v:"unsure",note:"a player report with no message - you decide"};
+  };
+  const modItem=r=>{
+    const l=document.createElement("li");
+    const top=document.createElement("div");top.className="top";
+    const who=document.createElement("strong");who.textContent=r.reported+" - "+(REASONS[r.reason]||r.reason);
+    const by=document.createElement("span");by.className="hint0";by.textContent="reported by "+r.reported_by+", "+r.strikes+" warning"+(r.strikes===1?"":"s")+" before";
+    top.append(who,by);l.append(top);
+    if(r.message_body){const q=document.createElement("div");q.className="q";q.textContent=r.message_body;l.append(q)}
+    if(!r.is_message&&r.avatar){const i=new Image();i.alt="Reported picture";i.src=r.avatar;l.append(i)}
+    const ai=document.createElement("div");ai.className="ai";ai.textContent="AI is checking...";l.append(ai);
+    const res=document.createElement("div");res.className="res";l.append(res);
+    return {l,ai,res};
+  };
+  const decide=async(r,breaks,note,res,btns)=>{
+    if(btns)btns.remove();
+    const d=await rpc("mod_decide",{p_report:r.id,p_breaks:breaks,p_note:note});
+    if(!d.ok){res.textContent=why(d);res.className="res bad";return}
+    const t=String(d.data||"");
+    res.className="res "+(t==="ok"?"ok":"bad");
+    res.textContent=t==="ok"?"False report - no warning. It is in your history to read."
+      :t==="banned"?r.reported+" broke the rules 4 times and is banned forever."
+      :t.startsWith("warning ")?"Warning "+t.slice(8)+" of 3 given to "+r.reported+"."
+      :t==="already decided"?"Already decided."
+      :t==="not allowed"?"Only the owner can decide reports.":t;
+  };
+  const runMod=async quiet=>{
+    if(modBusy||!token||!isMod)return;
+    modBusy=true;$("modRun").disabled=true;
+    try{
+      const r=await rpc("mod_pending_reports");
+      if(!r.ok||!Array.isArray(r.data)){if(!quiet)say("modMsg",why(r),true);return}
+      if(!r.data.length){if(!quiet)say("modMsg","No reports waiting.");return}
+      say("modMsg","Checking "+r.data.length+" report"+(r.data.length===1?"":"s")+" (the AI takes a moment the first time)...");
+      for(const rep of r.data){
+        const it=modItem(rep);$("modList").prepend(it.l);
+        let j;
+        try{j=await judge(rep)}catch(e){j={v:"unsure",note:"the AI could not load - you decide"}}
+        it.ai.textContent="AI: "+j.note;
+        if(j.v==="unsure"){
+          it.res.textContent="The AI is not sure. You decide:";
+          const row=document.createElement("div");row.className="row";
+          const w=document.createElement("button");w.type="button";w.className="b2 bad";w.textContent="Give warning";
+          const ok=document.createElement("button");ok.type="button";ok.className="b2";ok.textContent="Not a problem";
+          w.onclick=()=>decide(rep,true,"owner: "+j.note,it.res,row);ok.onclick=()=>decide(rep,false,"owner: "+j.note,it.res,row);
+          row.append(w,ok);it.l.append(row);
+        }else await decide(rep,j.v==="breaks","AI: "+j.note,it.res);
+      }
+      say("modMsg","Done. Newest at the top.");
+      if($("modHistList").children.length)loadHistory();
+    }finally{modBusy=false;$("modRun").disabled=false}
+  };
+  const checkMod=async()=>{
+    const r=await rpc("is_moderator");
+    isMod=r.ok&&r.data===true;$("modSect").hidden=!isMod;
+    if(isMod&&$("modAuto").checked)runMod(true);
+  };
+  $("modRun").addEventListener("click",()=>runMod(false));
+
+  // history: read every decision, change the ones the AI got wrong
+  const when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  const loadHistory=async keepMsg=>{
+    const f=$("modFilter").value;
+    const r=await rpc("mod_history",{p_filter:f});
+    const ul=$("modHistList");ul.replaceChildren();
+    if(!r.ok||!Array.isArray(r.data)){say("modHistMsg",why(r),true);return}
+    const falseN=r.data.filter(h=>h.verdict==="ok").length, warnN=r.data.length-falseN;
+    if(!keepMsg)say("modHistMsg",r.data.length?(f==="all"?warnN+" warning"+(warnN===1?"":"s")+" and "+falseN+" false report"+(falseN===1?"":"s")+".":r.data.length+" shown."):"Nothing here yet.");
+    for(const h of r.data){
+      const l=document.createElement("li");
+      const top=document.createElement("div");top.className="top";
+      const who=document.createElement("strong");who.textContent=h.reported+" - "+(REASONS[h.reason]||h.reason);
+      const tm=document.createElement("span");tm.className="hint0";tm.textContent=when(h.decided_at);
+      top.append(who,tm);l.append(top);
+      if(h.message_body){const q=document.createElement("div");q.className="q";q.textContent=h.message_body;l.append(q)}
+      if(!h.message_body&&h.avatar){const i=new Image();i.alt="Reported picture";i.src=h.avatar;l.append(i)}
+      const ai=document.createElement("div");ai.className="ai";ai.textContent=h.ai_note||"";l.append(ai);
+      const by=document.createElement("div");by.className="ai";
+      by.textContent="Reported by "+h.reported_by+" - "+h.reporter_false+" false report"+(h.reporter_false===1?"":"s")+" from them in 30 days";
+      if(h.reporter_false>=3)by.className="ai fr";
+      l.append(by);
+      const res=document.createElement("div");
+      const breaks=h.verdict==="breaks";
+      res.className="res "+(breaks?"bad":"ok");
+      res.textContent=breaks?"Warning given. "+h.reported+" has "+h.reported_warnings+" warning"+(h.reported_warnings===1?"":"s")+(h.reported_banned?" and is banned.":".")
+        :"False report - no warning.";
+      l.append(res);
+      const row=document.createElement("div");row.className="row";
+      const b=document.createElement("button");b.type="button";b.className=breaks?"b2":"b2 bad";
+      b.textContent=breaks?"Undo warning":"Give warning instead";
+      b.onclick=async()=>{
+        if(!confirm(breaks?"Remove this warning from "+h.reported+"?":"Give "+h.reported+" a warning for this?"))return;
+        b.disabled=true;
+        const c=await rpc("mod_change",{p_report:h.id,p_breaks:!breaks,p_note:"by owner"});
+        if(!c.ok){say("modHistMsg",why(c),true);b.disabled=false;return}
+        const t=String(c.data||"");
+        say("modHistMsg",t==="warning removed"?"Warning removed from "+h.reported+"."
+          :t==="warning removed, ban lifted"?"Warning removed. "+h.reported+" is no longer banned."
+          :t==="banned"?h.reported+" now has 4 warnings and is banned forever."
+          :t.startsWith("warning ")?"Warning "+t.slice(8)+" of 3 given to "+h.reported+"."
+          :t==="no change"?"Nothing to change.":t);
+        loadHistory(true);
+      };
+      row.append(b);l.append(row);ul.append(l);
+    }
+  };
+  $("modHist").addEventListener("click",()=>loadHistory());
+  $("modFilter").addEventListener("change",()=>loadHistory());
+  setInterval(()=>{if(isMod&&$("modAuto").checked)runMod(true)},60000);
 
   // stay signed in between visits (only the login ticket is kept, never the password)
   showMe();
